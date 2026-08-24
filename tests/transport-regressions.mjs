@@ -287,4 +287,9 @@ test('Weekend Wegwijzer transfer validates input and keeps flight and OV prices 
   assert.match(candidateSource, /Complete luchthavenreis/);
   assert.match(candidateSource, /rwRememberFlightJourneyChoice\('outbound'/);
   assert.match(candidateSource, /RW_FLIGHT_PROGRESS_KEY='reiswijzer-flight-progress-v1'/);
+  assert.match(candidateSource, /Kies deze terugreis & toon compleet overzicht/);
+  assert.match(candidateSource, /rwRememberFlightJourneyChoice\('inbound'/);
+  assert.match(candidateSource, /data-rw-flight-edit="outbound"/);
+  assert.match(candidateSource, /data-rw-flight-edit="inbound"/);
+  assert.match(candidateSource, /Jouw complete reis/);
 });
