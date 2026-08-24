@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ReisWijzer Candidate
 // @namespace    reiswijzer-candidate
-// @version      0.55.4
-// @description  ReisWijzer Candidate 0.55.4: betrouwbare luchthavenroutes met Sneek Noord als aanpasbare thuislocatie.
+// @version      0.55.5
+// @description  ReisWijzer Candidate 0.55.5: de terugreisknop gebruikt bij vluchten de landingstijd.
 // @match        https://9292.nl/*
 // @match        https://www.9292.nl/*
 // @grant        unsafeWindow
@@ -35,7 +35,7 @@
   // Alleen hoofdvenster: verborgen 9292-prijsiframes starten geen eigen ReisWijzer.
   if(window.top !== window.self) return;
 
-  const VERSION='0.55.4';
+  const VERSION='0.55.5';
   const ARCHITECTURE_VERSION='5.1.0-self-healing-planner-core';
 
   const PANEL_ID = 'reiswijzer-9292-panel';
@@ -7453,7 +7453,7 @@ let renderBusy = false;
     if(panel.dataset.rwJourneyDelegation==='1')return;
     panel.dataset.rwJourneyDelegation='1';
 
-    panel.addEventListener('click',(event)=>{
+    panel.addEventListener('click',async(event)=>{
       const homeBtn=event.target?.closest?.('[data-rw-home]');
       if(homeBtn && panel.contains(homeBtn)){
         event.preventDefault();event.stopPropagation();
@@ -7465,7 +7465,20 @@ let renderBusy = false;
       const favoriteBtn=event.target?.closest?.('[data-rw-favorite]');
       if(favoriteBtn&&panel.contains(favoriteBtn)){event.preventDefault();event.stopPropagation();const active=rwToggleCurrentFavorite();favoriteBtn.textContent=active?'★ Favoriet':'☆ Bewaar';return;}
       const returnBtn=event.target?.closest?.('[data-rw-return]');
-      if(returnBtn&&panel.contains(returnBtn)){event.preventDefault();event.stopPropagation();const route=rwCurrentRouteRecord();if(route)rwApplyStoredRoute(route,true);rwResetToPlannerHome();return;}
+      if(returnBtn&&panel.contains(returnBtn)){
+        event.preventDefault();event.stopPropagation();
+        if(rwFlightTransfer){
+          returnBtn.disabled=true;
+          returnBtn.textContent='Terugreis voorbereiden…';
+          try{await rwPrepareFlightTransferLeg('inbound',panel,null);}
+          catch(err){
+            rwResetToPlannerHome();
+            setTimeout(()=>{const status=panel.querySelector('#rwPlannerStatus');if(status)status.textContent=`Terugreis voorbereiden mislukt: ${err.message||err}`;},0);
+          }
+          return;
+        }
+        const route=rwCurrentRouteRecord();if(route)rwApplyStoredRoute(route,true);rwResetToPlannerHome();return;
+      }
       const windowBtn=event.target?.closest?.('[data-rw-window]');
       if(windowBtn && panel.contains(windowBtn)){
         event.preventDefault();event.stopPropagation();
@@ -7687,7 +7700,7 @@ let renderBusy = false;
 
       body.innerHTML=`
         <div class="rw-dashboard">
-          <div class="rw-route-head"><div><div class="rw-route">${escapeHtml(route.from||'Vertrek')} → ${escapeHtml(route.to||'Bestemming')}</div><div class="rw-route-date">${escapeHtml(rwResultDateMeta(picks.selected))}</div></div><div class="rw-route-actions"><button type="button" class="rw-home-btn" data-rw-home>Wijzig reis</button><button type="button" class="rw-home-btn" data-rw-return>Plan terugreis</button><button type="button" class="rw-home-btn" data-rw-favorite>${rwCurrentRouteIsFavorite()?'★ Favoriet':'☆ Bewaar'}</button></div></div>
+          <div class="rw-route-head"><div><div class="rw-route">${escapeHtml(route.from||'Vertrek')} → ${escapeHtml(route.to||'Bestemming')}</div><div class="rw-route-date">${escapeHtml(rwResultDateMeta(picks.selected))}</div></div><div class="rw-route-actions"><button type="button" class="rw-home-btn" data-rw-home>Wijzig reis</button><button type="button" class="rw-home-btn" data-rw-return>${rwFlightTransfer?'Terug vanaf luchthaven':'Plan terugreis'}</button><button type="button" class="rw-home-btn" data-rw-favorite>${rwCurrentRouteIsFavorite()?'★ Favoriet':'☆ Bewaar'}</button></div></div>
 
           <div class="rw-hero">
             <div class="rw-hero-top">

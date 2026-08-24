@@ -164,7 +164,8 @@ test('planner supports recent routes, favorites, editing and a reversed return j
   assert.match(candidateSource, /function rwRememberCurrentRoute\(\)/);
   assert.match(candidateSource, /data-rw-stored-route=/);
   assert.match(candidateSource, /data-rw-home>Wijzig reis/);
-  assert.match(candidateSource, /data-rw-return>Plan terugreis/);
+  assert.match(candidateSource, /data-rw-return>\$\{rwFlightTransfer\?'Terug vanaf luchthaven':'Plan terugreis'\}/);
+  assert.match(candidateSource, /if\(rwFlightTransfer\)\{[\s\S]*?rwPrepareFlightTransferLeg\('inbound',panel,null\)/);
   assert.match(candidateSource, /rwApplyStoredRoute\(route,true\)/);
 });
 
