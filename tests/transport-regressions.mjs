@@ -164,7 +164,10 @@ test('planner supports recent routes, favorites, editing and a reversed return j
   assert.match(candidateSource, /function rwRememberCurrentRoute\(\)/);
   assert.match(candidateSource, /data-rw-stored-route=/);
   assert.match(candidateSource, /data-rw-home>Wijzig reis/);
-  assert.match(candidateSource, /data-rw-return>Plan terugreis/);
+  assert.match(candidateSource, /data-rw-return data-rw-selected-journey=/);
+  assert.match(candidateSource, /Kies heenreis & plan terug/);
+  assert.match(candidateSource, /const nextLeg=rwFlightResultLeg\(\)==='inbound'\?'outbound':'inbound'/);
+  assert.match(candidateSource, /rwPrepareFlightTransferLeg\(nextLeg,panel,null\)/);
   assert.match(candidateSource, /rwApplyStoredRoute\(route,true\)/);
 });
 
@@ -262,4 +265,31 @@ test('document-start boot shield prevents native 9292 flashes', () => {
   assert.match(candidateSource, /classList\.remove\('rw-booting'\)/);
   assert.match(candidateSource, /setTimeout\(\(\)=>document\.documentElement\?\.classList\.remove\('rw-booting'\),8000\)/);
   assert.match(candidateSource, /setTimeout\(render,0\)/);
+});
+
+test('Weekend Wegwijzer transfer validates input and keeps flight and OV prices separate', () => {
+  assert.match(candidateSource, /function rwReadFlightTransfer\(hash=location\.hash\)/);
+  assert.match(candidateSource, /raw\?\.v!==1\|\|raw\?\.source!=='weekend-wegwijzer'/);
+  assert.match(candidateSource, /airportBufferMinutes/);
+  assert.match(candidateSource, /postLandingMinutes/);
+  assert.match(candidateSource, /De vluchtprijs blijft apart van het OV-tarief/);
+  assert.match(candidateSource, /data-rw-flight-leg="outbound"/);
+  assert.match(candidateSource, /data-rw-flight-leg="inbound"/);
+  assert.match(candidateSource, /AMS:\{id:'station-schiphol-airport'/);
+  assert.match(candidateSource, /EIN:\{id:'eindhoven\/airport-eindhoven'/);
+  assert.match(candidateSource, /RTM:\{id:'rotterdam\/rotterdam-the-hague-airport'/);
+  assert.match(candidateSource, /GRQ:\{id:'eelde\/groningen-airport-eelde'/);
+  assert.match(candidateSource, /RW_DEFAULT_HOME_LOCATION=\{[\s\S]*?id:'station-sneek-noord'/);
+  assert.match(candidateSource, /rwPlannerUiState\.selected\[otherRole\]=\{\.\.\.RW_DEFAULT_HOME_LOCATION\}/);
+  assert.match(candidateSource, /selected\.from\?\.label\|\|rwPlannerUiState\.selected\.from\?\.displayLabel/);
+  assert.match(candidateSource, /selected\.to\?\.label\|\|rwPlannerUiState\.selected\.to\?\.displayLabel/);
+  assert.match(candidateSource, /function rwFlightResultProgressHtml\(selected\)/);
+  assert.match(candidateSource, /Complete luchthavenreis/);
+  assert.match(candidateSource, /rwRememberFlightJourneyChoice\('outbound'/);
+  assert.match(candidateSource, /RW_FLIGHT_PROGRESS_KEY='reiswijzer-flight-progress-v1'/);
+  assert.match(candidateSource, /Kies deze terugreis & toon compleet overzicht/);
+  assert.match(candidateSource, /rwRememberFlightJourneyChoice\('inbound'/);
+  assert.match(candidateSource, /data-rw-flight-edit="outbound"/);
+  assert.match(candidateSource, /data-rw-flight-edit="inbound"/);
+  assert.match(candidateSource, /Jouw complete reis/);
 });
