@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ReisWijzer Candidate
 // @namespace    reiswijzer-candidate
-// @version      0.55.3
-// @description  ReisWijzer Candidate 0.55.3: alle ondersteunde Nederlandse luchthavens hebben een vaste 9292-locatie.
+// @version      0.55.4
+// @description  ReisWijzer Candidate 0.55.4: betrouwbare luchthavenroutes met Sneek Noord als aanpasbare thuislocatie.
 // @match        https://9292.nl/*
 // @match        https://www.9292.nl/*
 // @grant        unsafeWindow
@@ -35,7 +35,7 @@
   // Alleen hoofdvenster: verborgen 9292-prijsiframes starten geen eigen ReisWijzer.
   if(window.top !== window.self) return;
 
-  const VERSION='0.55.3';
+  const VERSION='0.55.4';
   const ARCHITECTURE_VERSION='5.1.0-self-healing-planner-core';
 
   const PANEL_ID = 'reiswijzer-9292-panel';
@@ -5631,8 +5631,10 @@ let renderBusy = false;
   async function rwBootstrapNativePlanRequest(targetUrl){
     const fields=rwNativePlannerFields();
     if(!fields.from||!fields.to)throw new Error('native 9292-plannervelden niet gevonden');
-    const fromLabel=rwPlannerUiState.selected.from?.displayLabel||rwPlannerUiState.selected.from?.label||rwPlannerUiState.ownValues.from;
-    const toLabel=rwPlannerUiState.selected.to?.displayLabel||rwPlannerUiState.selected.to?.label||rwPlannerUiState.ownValues.to;
+    // Native 9292-suggesties gebruiken de echte locatienaam. De rijkere
+    // displayLabel (bijv. "Schiphol · treinstation") bestaat alleen in onze UI.
+    const fromLabel=rwPlannerUiState.selected.from?.label||rwPlannerUiState.selected.from?.displayLabel||rwPlannerUiState.ownValues.from;
+    const toLabel=rwPlannerUiState.selected.to?.label||rwPlannerUiState.selected.to?.displayLabel||rwPlannerUiState.ownValues.to;
     const since=Date.now();
     await rwChooseNativeLocation(fields.from,fromLabel);
     await rwChooseNativeLocation(fields.to,toLabel);
@@ -5989,6 +5991,10 @@ let renderBusy = false;
     GRQ:{id:'eelde/groningen-airport-eelde',label:'Groningen Airport Eelde',displayLabel:'Groningen Airport Eelde · luchthaven',category:'airport',place:'Eelde'}
   };
 
+  const RW_DEFAULT_HOME_LOCATION={
+    id:'station-sneek-noord',label:'Sneek Noord',displayLabel:'Sneek Noord',category:'station',place:'Sneek'
+  };
+
   async function rwFindAirportLocation(code){
     if(RW_KNOWN_AIRPORT_LOCATIONS[code])return{...RW_KNOWN_AIRPORT_LOCATIONS[code]};
     const queries=RW_AIRPORT_QUERIES[code]||[];
@@ -6039,7 +6045,10 @@ let renderBusy = false;
     const otherRole=role==='to'?'from':'to';
     rwPlannerUiState.selected[role]={...airport,label:airport.label||airport.displayLabel};
     rwPlannerUiState.ownValues[role]=airport.displayLabel||airport.label;
-    if(rwPlannerUiState.selected[otherRole]?.id===airport.id){rwPlannerUiState.selected[otherRole]=null;rwPlannerUiState.ownValues[otherRole]='';}
+    // Een nieuwe luchthavenoverdracht start altijd thuis. Daarna blijft dit
+    // gewone invoer: de reiziger kan Sneek Noord direct vervangen.
+    rwPlannerUiState.selected[otherRole]={...RW_DEFAULT_HOME_LOCATION};
+    rwPlannerUiState.ownValues[otherRole]=RW_DEFAULT_HOME_LOCATION.label;
     const moment=kind==='outbound'
       ?rwFlightPlannerMoment(rwFlightTransfer.outbound.departureIso,-rwFlightTransfer.airportBufferMinutes)
       :rwFlightPlannerMoment(rwFlightTransfer.inbound.arrivalIso,rwFlightTransfer.postLandingMinutes);

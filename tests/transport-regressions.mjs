@@ -276,4 +276,8 @@ test('Weekend Wegwijzer transfer validates input and keeps flight and OV prices 
   assert.match(candidateSource, /EIN:\{id:'eindhoven\/airport-eindhoven'/);
   assert.match(candidateSource, /RTM:\{id:'rotterdam\/rotterdam-the-hague-airport'/);
   assert.match(candidateSource, /GRQ:\{id:'eelde\/groningen-airport-eelde'/);
+  assert.match(candidateSource, /RW_DEFAULT_HOME_LOCATION=\{[\s\S]*?id:'station-sneek-noord'/);
+  assert.match(candidateSource, /rwPlannerUiState\.selected\[otherRole\]=\{\.\.\.RW_DEFAULT_HOME_LOCATION\}/);
+  assert.match(candidateSource, /selected\.from\?\.label\|\|rwPlannerUiState\.selected\.from\?\.displayLabel/);
+  assert.match(candidateSource, /selected\.to\?\.label\|\|rwPlannerUiState\.selected\.to\?\.displayLabel/);
 });
