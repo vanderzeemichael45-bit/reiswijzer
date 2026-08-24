@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ReisWijzer Candidate
 // @namespace    reiswijzer-candidate
-// @version      0.54.9
-// @description  ReisWijzer Candidate 0.54.9: betrouwbare autolocaties, rustige ritmetadata en een flitsvrije start.
+// @version      0.55.0
+// @description  ReisWijzer Candidate 0.55.0: bereid luchthavenreizen voor vanuit Weekend Wegwijzer.
 // @match        https://9292.nl/*
 // @match        https://www.9292.nl/*
 // @grant        unsafeWindow
@@ -35,13 +35,45 @@
   // Alleen hoofdvenster: verborgen 9292-prijsiframes starten geen eigen ReisWijzer.
   if(window.top !== window.self) return;
 
-  const VERSION='0.54.9';
+  const VERSION='0.55.0';
   const ARCHITECTURE_VERSION='5.1.0-self-healing-planner-core';
 
   const PANEL_ID = 'reiswijzer-9292-panel';
   const STYLE_ID = 'reiswijzer-9292-style';
   const RW_UI_HIDDEN_KEY = 'reiswijzer.uiHidden.nativeDiagnostics';
   const RW_BOOT_STYLE_ID = 'reiswijzer-boot-shield';
+
+  function rwBase64UrlDecodeUtf8(value){
+    const normalized=String(value||'').replace(/-/g,'+').replace(/_/g,'/');
+    const padded=normalized+'='.repeat((4-normalized.length%4)%4);
+    const binary=atob(padded),bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  function rwReadFlightTransfer(hash=location.hash){
+    try{
+      const match=String(hash||'').match(/(?:^#|[&#])rw-flight=([^&]+)/);
+      if(!match)return null;
+      const raw=JSON.parse(rwBase64UrlDecodeUtf8(decodeURIComponent(match[1])));
+      const airport=String(raw?.airport||'').toUpperCase();
+      const allowed=new Set(['AMS','EIN','RTM','GRQ']);
+      const validIso=value=>typeof value==='string'&&value.length<=40&&Number.isFinite(Date.parse(value));
+      if(raw?.v!==1||raw?.source!=='weekend-wegwijzer'||!allowed.has(airport))return null;
+      if(!validIso(raw?.outbound?.departureIso)||!validIso(raw?.inbound?.arrivalIso))return null;
+      return {
+        v:1,source:'weekend-wegwijzer',airport,
+        city:String(raw.city||'').slice(0,100),
+        outbound:{departureIso:String(raw.outbound.departureIso),arrivalIso:String(raw.outbound?.arrivalIso||'')},
+        inbound:{departureIso:String(raw.inbound?.departureIso||''),arrivalIso:String(raw.inbound.arrivalIso)},
+        travelers:Math.max(1,Math.min(9,Number(raw.travelers)||1)),
+        flightPrice:Number.isFinite(Number(raw.flightPrice))?Number(raw.flightPrice):null,
+        airportBufferMinutes:Math.max(60,Math.min(240,Number(raw.airportBufferMinutes)||120)),
+        postLandingMinutes:Math.max(0,Math.min(180,Number(raw.postLandingMinutes)||30))
+      };
+    }catch{return null;}
+  }
+
+  const rwFlightTransfer=rwReadFlightTransfer();
 
   function rwInstallBootShield(){
     if(rwUiIsHidden()||!document.documentElement)return;
@@ -5943,6 +5975,68 @@ let renderBusy = false;
     </label>`;
   }
 
+  const RW_AIRPORT_QUERIES={
+    AMS:'Schiphol Airport',
+    EIN:'Eindhoven Airport',
+    RTM:'Rotterdam The Hague Airport',
+    GRQ:'Groningen Airport Eelde'
+  };
+
+  function rwFlightPlannerMoment(iso,shiftMinutes){
+    const instant=new Date(new Date(iso).getTime()+shiftMinutes*60000);
+    if(!Number.isFinite(instant.getTime()))return null;
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{
+      timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+    }).formatToParts(instant).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
+    return{date:`${parts.year}-${parts.month}-${parts.day}`,time:`${parts.hour}:${parts.minute}`};
+  }
+
+  function rwFlightTransferHtml(){
+    if(!rwFlightTransfer)return'';
+    const outbound=rwFlightPlannerMoment(rwFlightTransfer.outbound.departureIso,0);
+    const inbound=rwFlightPlannerMoment(rwFlightTransfer.inbound.arrivalIso,0);
+    const price=rwFlightTransfer.flightPrice!==null?` · vlucht ${fmtMoney(rwFlightTransfer.flightPrice)}`:'';
+    return `<section class="rw-flight-transfer" style="margin:12px 0;padding:14px;border:1px solid #cddaf0;border-radius:14px;background:#f4f7fd">
+      <div class="rw-section-head-v2"><h3>✈ Luchthavenreis</h3><span>uit Weekend Wegwijzer</span></div>
+      <div class="rw-subtle">${escapeHtml(rwFlightTransfer.airport)}${rwFlightTransfer.city?` ↔ ${escapeHtml(rwFlightTransfer.city)}`:''}${price} · ${rwFlightTransfer.travelers} reiziger${rwFlightTransfer.travelers===1?'':'s'}</div>
+      <div class="rw-flight-transfer-times" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><span>Heenvlucht ${escapeHtml(outbound?`${outbound.date} ${outbound.time}`:'')}</span><span>Landing terug ${escapeHtml(inbound?`${inbound.date} ${inbound.time}`:'')}</span></div>
+      <div class="rw-flight-transfer-actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+        <button type="button" class="rw-btn rw-btn-secondary" data-rw-flight-leg="outbound">Heen naar luchthaven</button>
+        <button type="button" class="rw-btn rw-btn-secondary" data-rw-flight-leg="inbound">Terug naar huis</button>
+      </div>
+      <div class="rw-note">ReisWijzer vult de luchthaven en een veilige zoektijd in. Controleer of vul daarna je thuisadres in en kies “Plan je reis”. De vluchtprijs blijft apart van het OV-tarief.</div>
+    </section>`;
+  }
+
+  async function rwPrepareFlightTransferLeg(kind,panel,status){
+    if(!rwFlightTransfer)return false;
+    const query=RW_AIRPORT_QUERIES[rwFlightTransfer.airport];
+    if(!query)return false;
+    if(status)status.textContent='9292 zoekt de luchthavenlocatie…';
+    const candidates=await rwSearchLocationsDirect(query);
+    const airport=candidates.find(x=>new RegExp(rwFlightTransfer.airport,'i').test(`${x.label} ${x.displayLabel}`))||candidates[0];
+    if(!airport)throw new Error(`9292 vond geen locatie voor ${rwFlightTransfer.airport}.`);
+    const role=kind==='outbound'?'to':'from';
+    const otherRole=role==='to'?'from':'to';
+    rwPlannerUiState.selected[role]={...airport,label:airport.label||airport.displayLabel};
+    rwPlannerUiState.ownValues[role]=airport.displayLabel||airport.label;
+    if(rwPlannerUiState.selected[otherRole]?.id===airport.id){rwPlannerUiState.selected[otherRole]=null;rwPlannerUiState.ownValues[otherRole]='';}
+    const moment=kind==='outbound'
+      ?rwFlightPlannerMoment(rwFlightTransfer.outbound.departureIso,-rwFlightTransfer.airportBufferMinutes)
+      :rwFlightPlannerMoment(rwFlightTransfer.inbound.arrivalIso,rwFlightTransfer.postLandingMinutes);
+    if(!moment)throw new Error('De vluchttijd kon niet worden verwerkt.');
+    rwPlannerUiState.request=kind==='outbound'?'arrival':'departure';
+    rwPlannerUiState.date=moment.date;rwPlannerUiState.time=moment.time;rwPlannerUiState.forceHome=true;
+    rwSavePlannerSession();
+    const body=panel.querySelector('.rw-body');
+    if(body){body.innerHTML=homepageHtml(settings());rwWireIndependentPlanner(panel);}
+    const nextStatus=panel.querySelector('#rwPlannerStatus');
+    if(nextStatus)nextStatus.textContent=kind==='outbound'
+      ?`Heenreis voorbereid: aankomst uiterlijk ${moment.time}, ${rwFlightTransfer.airport}. Controleer het vertrekadres.`
+      :`Terugreis voorbereid: vertrek vanaf ${moment.time}, ${rwFlightTransfer.airport}. Controleer het thuisadres.`;
+    return true;
+  }
+
   function homepageHtml(s){
     const p=rwPlannerSnapshot();
     const today=new Date();
@@ -5955,6 +6049,7 @@ let renderBusy = false;
       <section class="rw-planner-card">
         <div class="rw-section-head-v2"><h3>Waar wil je heen?</h3><span>9292 op de achtergrond</span></div>
         ${rwHealthStatusHtml()}
+        ${rwFlightTransferHtml()}
         ${rwSavedRoutesHtml()}
         <div class="rw-planner-locations">
           ${rwPlannerInput('rwPlannerFromInput','Van',p.from,'adres, station of halte')}
@@ -6101,6 +6196,12 @@ let renderBusy = false;
     // v0.50: autocomplete praat rechtstreeks met /api/v1/locations.
     rwBridgeOwnLocationInput(fromInput,null,panel.querySelector('#rwPlannerFromInputSuggestions'),status,'from');
     rwBridgeOwnLocationInput(toInput,null,panel.querySelector('#rwPlannerToInputSuggestions'),status,'to');
+
+    panel.querySelectorAll('[data-rw-flight-leg]').forEach(btn=>btn.addEventListener('click',async()=>{
+      btn.disabled=true;
+      try{await rwPrepareFlightTransferLeg(btn.dataset.rwFlightLeg,panel,status);}
+      catch(err){btn.disabled=false;say(`Luchthavenreis voorbereiden mislukt: ${err.message||err}`,true);}
+    }));
 
     if(!panel.__rwPlannerOutsideClose){
       panel.__rwPlannerOutsideClose=true;

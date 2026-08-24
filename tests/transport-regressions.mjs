@@ -263,3 +263,13 @@ test('document-start boot shield prevents native 9292 flashes', () => {
   assert.match(candidateSource, /setTimeout\(\(\)=>document\.documentElement\?\.classList\.remove\('rw-booting'\),8000\)/);
   assert.match(candidateSource, /setTimeout\(render,0\)/);
 });
+
+test('Weekend Wegwijzer transfer validates input and keeps flight and OV prices separate', () => {
+  assert.match(candidateSource, /function rwReadFlightTransfer\(hash=location\.hash\)/);
+  assert.match(candidateSource, /raw\?\.v!==1\|\|raw\?\.source!=='weekend-wegwijzer'/);
+  assert.match(candidateSource, /airportBufferMinutes/);
+  assert.match(candidateSource, /postLandingMinutes/);
+  assert.match(candidateSource, /De vluchtprijs blijft apart van het OV-tarief/);
+  assert.match(candidateSource, /data-rw-flight-leg="outbound"/);
+  assert.match(candidateSource, /data-rw-flight-leg="inbound"/);
+});
