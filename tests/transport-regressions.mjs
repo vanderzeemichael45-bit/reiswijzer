@@ -272,4 +272,5 @@ test('Weekend Wegwijzer transfer validates input and keeps flight and OV prices 
   assert.match(candidateSource, /De vluchtprijs blijft apart van het OV-tarief/);
   assert.match(candidateSource, /data-rw-flight-leg="outbound"/);
   assert.match(candidateSource, /data-rw-flight-leg="inbound"/);
+  assert.match(candidateSource, /AMS:\{id:'station-schiphol-airport'/);
 });

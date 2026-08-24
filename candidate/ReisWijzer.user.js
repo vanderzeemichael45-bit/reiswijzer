@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ReisWijzer Candidate
 // @namespace    reiswijzer-candidate
-// @version      0.55.1
-// @description  ReisWijzer Candidate 0.55.1: betrouwbare en zichtbare voorbereiding van luchthavenreizen.
+// @version      0.55.2
+// @description  ReisWijzer Candidate 0.55.2: Schiphol koppelt zonder kwetsbare locatiezoekactie.
 // @match        https://9292.nl/*
 // @match        https://www.9292.nl/*
 // @grant        unsafeWindow
@@ -35,7 +35,7 @@
   // Alleen hoofdvenster: verborgen 9292-prijsiframes starten geen eigen ReisWijzer.
   if(window.top !== window.self) return;
 
-  const VERSION='0.55.1';
+  const VERSION='0.55.2';
   const ARCHITECTURE_VERSION='5.1.0-self-healing-planner-core';
 
   const PANEL_ID = 'reiswijzer-9292-panel';
@@ -5982,7 +5982,12 @@ let renderBusy = false;
     GRQ:['Groningen Airport Eelde','Eelde Airport']
   };
 
+  const RW_KNOWN_AIRPORT_LOCATIONS={
+    AMS:{id:'station-schiphol-airport',label:'Station Schiphol Airport',displayLabel:'Station Schiphol Airport',category:'station',place:'Schiphol'}
+  };
+
   async function rwFindAirportLocation(code){
+    if(RW_KNOWN_AIRPORT_LOCATIONS[code])return{...RW_KNOWN_AIRPORT_LOCATIONS[code]};
     const queries=RW_AIRPORT_QUERIES[code]||[];
     for(const query of queries){
       const candidates=await Promise.race([
@@ -6017,7 +6022,7 @@ let renderBusy = false;
         <button type="button" class="rw-btn rw-btn-secondary" data-rw-flight-leg="outbound">Heen naar luchthaven</button>
         <button type="button" class="rw-btn rw-btn-secondary" data-rw-flight-leg="inbound">Terug naar huis</button>
       </div>
-      <div class="rw-note">ReisWijzer vult de luchthaven en een veilige zoektijd in. Controleer of vul daarna je thuisadres in en kies “Plan je reis”. De vluchtprijs blijft apart van het OV-tarief.</div>
+      <div class="rw-note">ReisWijzer vult de luchthaven en een veilige zoektijd in. Voor de heenreis plant hij aankomst <b>${rwFlightTransfer.airportBufferMinutes} minuten vóór vertrek</b>. Controleer of vul daarna je thuisadres in en kies “Plan je reis”. De vluchtprijs blijft apart van het OV-tarief.</div>
     </section>`;
   }
 
