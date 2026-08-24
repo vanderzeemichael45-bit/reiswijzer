@@ -164,8 +164,10 @@ test('planner supports recent routes, favorites, editing and a reversed return j
   assert.match(candidateSource, /function rwRememberCurrentRoute\(\)/);
   assert.match(candidateSource, /data-rw-stored-route=/);
   assert.match(candidateSource, /data-rw-home>Wijzig reis/);
-  assert.match(candidateSource, /data-rw-return>\$\{rwFlightTransfer\?'Terug vanaf luchthaven':'Plan terugreis'\}/);
-  assert.match(candidateSource, /if\(rwFlightTransfer\)\{[\s\S]*?rwPrepareFlightTransferLeg\('inbound',panel,null\)/);
+  assert.match(candidateSource, /data-rw-return data-rw-selected-journey=/);
+  assert.match(candidateSource, /Kies heenreis & plan terug/);
+  assert.match(candidateSource, /const nextLeg=rwFlightResultLeg\(\)==='inbound'\?'outbound':'inbound'/);
+  assert.match(candidateSource, /rwPrepareFlightTransferLeg\(nextLeg,panel,null\)/);
   assert.match(candidateSource, /rwApplyStoredRoute\(route,true\)/);
 });
 
@@ -281,4 +283,8 @@ test('Weekend Wegwijzer transfer validates input and keeps flight and OV prices 
   assert.match(candidateSource, /rwPlannerUiState\.selected\[otherRole\]=\{\.\.\.RW_DEFAULT_HOME_LOCATION\}/);
   assert.match(candidateSource, /selected\.from\?\.label\|\|rwPlannerUiState\.selected\.from\?\.displayLabel/);
   assert.match(candidateSource, /selected\.to\?\.label\|\|rwPlannerUiState\.selected\.to\?\.displayLabel/);
+  assert.match(candidateSource, /function rwFlightResultProgressHtml\(selected\)/);
+  assert.match(candidateSource, /Complete luchthavenreis/);
+  assert.match(candidateSource, /rwRememberFlightJourneyChoice\('outbound'/);
+  assert.match(candidateSource, /RW_FLIGHT_PROGRESS_KEY='reiswijzer-flight-progress-v1'/);
 });

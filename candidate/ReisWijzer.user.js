@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ReisWijzer Candidate
 // @namespace    reiswijzer-candidate
-// @version      0.55.5
-// @description  ReisWijzer Candidate 0.55.5: de terugreisknop gebruikt bij vluchten de landingstijd.
+// @version      0.56.0
+// @description  ReisWijzer Candidate 0.56.0: begeleid heen- en terugreis als één complete luchthavenreis.
 // @match        https://9292.nl/*
 // @match        https://www.9292.nl/*
 // @grant        unsafeWindow
@@ -35,7 +35,7 @@
   // Alleen hoofdvenster: verborgen 9292-prijsiframes starten geen eigen ReisWijzer.
   if(window.top !== window.self) return;
 
-  const VERSION='0.55.5';
+  const VERSION='0.56.0';
   const ARCHITECTURE_VERSION='5.1.0-self-healing-planner-core';
 
   const PANEL_ID = 'reiswijzer-9292-panel';
@@ -74,6 +74,19 @@
   }
 
   const rwFlightTransfer=rwReadFlightTransfer();
+  const RW_FLIGHT_PROGRESS_KEY='reiswijzer-flight-progress-v1';
+  const rwFlightTransferId=rwFlightTransfer
+    ?`${rwFlightTransfer.airport}|${rwFlightTransfer.outbound.departureIso}|${rwFlightTransfer.inbound.arrivalIso}`:'';
+  function rwReadFlightProgress(){
+    try{
+      const state=JSON.parse(sessionStorage.getItem(RW_FLIGHT_PROGRESS_KEY)||'{}');
+      return state?.transferId===rwFlightTransferId?state:{transferId:rwFlightTransferId,outbound:null};
+    }catch{return{transferId:rwFlightTransferId,outbound:null};}
+  }
+  let rwFlightProgress=rwReadFlightProgress();
+  function rwSaveFlightProgress(){
+    try{sessionStorage.setItem(RW_FLIGHT_PROGRESS_KEY,JSON.stringify(rwFlightProgress));}catch{}
+  }
 
   function rwInstallBootShield(){
     if(rwUiIsHidden()||!document.documentElement)return;
@@ -6035,6 +6048,47 @@ let renderBusy = false;
     </section>`;
   }
 
+  function rwFlightResultLeg(){
+    if(!rwFlightTransfer)return'';
+    const airportId=RW_KNOWN_AIRPORT_LOCATIONS[rwFlightTransfer.airport]?.id;
+    if(!airportId)return'';
+    if(rwPlannerUiState.selected.from?.id===airportId)return'inbound';
+    if(rwPlannerUiState.selected.to?.id===airportId)return'outbound';
+    return'';
+  }
+
+  function rwFlightJourneySummary(journey){
+    if(!journey)return null;
+    return{
+      id:String(journey.id||''),departure:String(journey.departure||''),arrival:String(journey.arrival||''),
+      durationText:String(journey.durationText||''),price:Number.isFinite(journey.price)?journey.price:null
+    };
+  }
+
+  function rwRememberFlightJourneyChoice(kind,journeyId=''){
+    if(!rwFlightTransfer||kind!=='outbound')return;
+    const store=rwBuildJourneyStore();
+    const journey=store.byId.get(String(journeyId||''))||store.byId.get(store.selectedId)||store.journeys[0]||null;
+    rwFlightProgress={transferId:rwFlightTransferId,outbound:rwFlightJourneySummary(journey)};
+    rwSaveFlightProgress();
+  }
+
+  function rwFlightResultProgressHtml(selected){
+    if(!rwFlightTransfer)return'';
+    const leg=rwFlightResultLeg();
+    const outbound=leg==='outbound'?rwFlightJourneySummary(selected):rwFlightProgress.outbound;
+    const inbound=leg==='inbound'?rwFlightJourneySummary(selected):null;
+    const summary=item=>item?`${escapeHtml(item.departure)} → ${escapeHtml(item.arrival)}${item.durationText?` · ${escapeHtml(item.durationText)}`:''}`:'nog kiezen';
+    return `<section class="rw-flight-transfer rw-flight-progress" style="margin:0 0 12px;padding:12px 14px;border:1px solid #cddaf0;border-radius:14px;background:#f4f7fd">
+      <div class="rw-section-head-v2"><h3>✈ Complete luchthavenreis</h3><span>${escapeHtml(rwFlightTransfer.airport)} · vlucht ${rwFlightTransfer.flightPrice!==null?fmtMoney(rwFlightTransfer.flightPrice):'prijs apart'}</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <div class="rw-insight"><b>${outbound?'✓':'1'} Heen naar luchthaven</b><br>${summary(outbound)}</div>
+        <div class="rw-insight"><b>${inbound?'✓':'2'} Terug naar huis</b><br>${summary(inbound)}</div>
+      </div>
+      <div class="rw-note">${leg==='outbound'?'Kies deze heenreis en ga daarna verder met de terugreis.':'Beide luchthavenritten staan nu bij dezelfde vlucht.'}</div>
+    </section>`;
+  }
+
   async function rwPrepareFlightTransferLeg(kind,panel,status){
     if(!rwFlightTransfer)return false;
     if(!RW_AIRPORT_QUERIES[rwFlightTransfer.airport])return false;
@@ -7469,8 +7523,12 @@ let renderBusy = false;
         event.preventDefault();event.stopPropagation();
         if(rwFlightTransfer){
           returnBtn.disabled=true;
-          returnBtn.textContent='Terugreis voorbereiden…';
-          try{await rwPrepareFlightTransferLeg('inbound',panel,null);}
+          const nextLeg=rwFlightResultLeg()==='inbound'?'outbound':'inbound';
+          returnBtn.textContent=nextLeg==='inbound'?'Terugreis voorbereiden…':'Heenreis voorbereiden…';
+          try{
+            if(nextLeg==='inbound')rwRememberFlightJourneyChoice('outbound',returnBtn.dataset.rwSelectedJourney);
+            await rwPrepareFlightTransferLeg(nextLeg,panel,null);
+          }
           catch(err){
             rwResetToPlannerHome();
             setTimeout(()=>{const status=panel.querySelector('#rwPlannerStatus');if(status)status.textContent=`Terugreis voorbereiden mislukt: ${err.message||err}`;},0);
@@ -7700,7 +7758,9 @@ let renderBusy = false;
 
       body.innerHTML=`
         <div class="rw-dashboard">
-          <div class="rw-route-head"><div><div class="rw-route">${escapeHtml(route.from||'Vertrek')} → ${escapeHtml(route.to||'Bestemming')}</div><div class="rw-route-date">${escapeHtml(rwResultDateMeta(picks.selected))}</div></div><div class="rw-route-actions"><button type="button" class="rw-home-btn" data-rw-home>Wijzig reis</button><button type="button" class="rw-home-btn" data-rw-return>${rwFlightTransfer?'Terug vanaf luchthaven':'Plan terugreis'}</button><button type="button" class="rw-home-btn" data-rw-favorite>${rwCurrentRouteIsFavorite()?'★ Favoriet':'☆ Bewaar'}</button></div></div>
+          <div class="rw-route-head"><div><div class="rw-route">${escapeHtml(route.from||'Vertrek')} → ${escapeHtml(route.to||'Bestemming')}</div><div class="rw-route-date">${escapeHtml(rwResultDateMeta(picks.selected))}</div></div><div class="rw-route-actions"><button type="button" class="rw-home-btn" data-rw-home>Wijzig reis</button><button type="button" class="rw-home-btn" data-rw-return data-rw-selected-journey="${escapeHtml(picks.selected.id)}">${rwFlightTransfer?(rwFlightResultLeg()==='inbound'?'Wijzig heenreis':'Kies heenreis & plan terug'):'Plan terugreis'}</button><button type="button" class="rw-home-btn" data-rw-favorite>${rwCurrentRouteIsFavorite()?'★ Favoriet':'☆ Bewaar'}</button></div></div>
+
+          ${rwFlightResultProgressHtml(picks.selected)}
 
           <div class="rw-hero">
             <div class="rw-hero-top">
