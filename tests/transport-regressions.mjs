@@ -273,4 +273,7 @@ test('Weekend Wegwijzer transfer validates input and keeps flight and OV prices 
   assert.match(candidateSource, /data-rw-flight-leg="outbound"/);
   assert.match(candidateSource, /data-rw-flight-leg="inbound"/);
   assert.match(candidateSource, /AMS:\{id:'station-schiphol-airport'/);
+  assert.match(candidateSource, /EIN:\{id:'eindhoven\/airport-eindhoven'/);
+  assert.match(candidateSource, /RTM:\{id:'rotterdam\/rotterdam-the-hague-airport'/);
+  assert.match(candidateSource, /GRQ:\{id:'eelde\/groningen-airport-eelde'/);
 });

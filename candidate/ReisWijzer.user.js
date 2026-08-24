@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ReisWijzer Candidate
 // @namespace    reiswijzer-candidate
-// @version      0.55.2
-// @description  ReisWijzer Candidate 0.55.2: Schiphol koppelt zonder kwetsbare locatiezoekactie.
+// @version      0.55.3
+// @description  ReisWijzer Candidate 0.55.3: alle ondersteunde Nederlandse luchthavens hebben een vaste 9292-locatie.
 // @match        https://9292.nl/*
 // @match        https://www.9292.nl/*
 // @grant        unsafeWindow
@@ -35,7 +35,7 @@
   // Alleen hoofdvenster: verborgen 9292-prijsiframes starten geen eigen ReisWijzer.
   if(window.top !== window.self) return;
 
-  const VERSION='0.55.2';
+  const VERSION='0.55.3';
   const ARCHITECTURE_VERSION='5.1.0-self-healing-planner-core';
 
   const PANEL_ID = 'reiswijzer-9292-panel';
@@ -5983,7 +5983,10 @@ let renderBusy = false;
   };
 
   const RW_KNOWN_AIRPORT_LOCATIONS={
-    AMS:{id:'station-schiphol-airport',label:'Station Schiphol Airport',displayLabel:'Station Schiphol Airport',category:'station',place:'Schiphol'}
+    AMS:{id:'station-schiphol-airport',label:'Schiphol',displayLabel:'Schiphol · treinstation',category:'station',place:'Schiphol'},
+    EIN:{id:'eindhoven/airport-eindhoven',label:'Airport Eindhoven',displayLabel:'Airport Eindhoven · luchthaven',category:'airport',place:'Eindhoven'},
+    RTM:{id:'rotterdam/rotterdam-the-hague-airport',label:'Rotterdam The Hague Airport',displayLabel:'Rotterdam The Hague Airport · luchthaven',category:'airport',place:'Rotterdam'},
+    GRQ:{id:'eelde/groningen-airport-eelde',label:'Groningen Airport Eelde',displayLabel:'Groningen Airport Eelde · luchthaven',category:'airport',place:'Eelde'}
   };
 
   async function rwFindAirportLocation(code){
